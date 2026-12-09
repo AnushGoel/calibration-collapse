@@ -1,0 +1,245 @@
+{
+ "sweep": [
+  {
+   "family": "clean",
+   "strength": "none",
+   "accuracy": 0.9802
+  },
+  {
+   "family": "jpeg",
+   "strength": "q=90",
+   "accuracy": 0.9782
+  },
+  {
+   "family": "jpeg",
+   "strength": "q=50",
+   "accuracy": 0.965
+  },
+  {
+   "family": "jpeg",
+   "strength": "q=20",
+   "accuracy": 0.8414
+  },
+  {
+   "family": "resample",
+   "strength": "1/2",
+   "accuracy": 0.6604
+  },
+  {
+   "family": "resample",
+   "strength": "1/4",
+   "accuracy": 0.5824
+  },
+  {
+   "family": "resample",
+   "strength": "1/8",
+   "accuracy": 0.5394
+  },
+  {
+   "family": "blur",
+   "strength": "r=0.4",
+   "accuracy": 0.9252
+  },
+  {
+   "family": "blur",
+   "strength": "r=0.7",
+   "accuracy": 0.6086
+  },
+  {
+   "family": "blur",
+   "strength": "r=1.0",
+   "accuracy": 0.6498
+  },
+  {
+   "family": "blur",
+   "strength": "r=1.5",
+   "accuracy": 0.6136
+  }
+ ],
+ "models": [
+  {
+   "name": "BaselineCNN (developed)",
+   "params": 102017,
+   "epochs": 18,
+   "train_loss": 0.1001,
+   "train_acc": 0.9626,
+   "val_acc": 0.9523,
+   "test_loss": 0.1184,
+   "test_acc": 0.9548,
+   "auc": 0.9917
+  },
+  {
+   "name": "ResNet-18 (transfer)",
+   "params": 11177025,
+   "epochs": 2,
+   "train_loss": 0.0406,
+   "train_acc": 0.9858,
+   "val_acc": 0.9826,
+   "test_loss": 0.0518,
+   "test_acc": 0.9809,
+   "auc": 0.9982
+  },
+  {
+   "name": "ViT-Base/16 (transfer)",
+   "params": 85799425,
+   "epochs": 2,
+   "train_loss": 0.028,
+   "train_acc": 0.993,
+   "val_acc": 0.9908,
+   "test_loss": 0.0394,
+   "test_acc": 0.9883,
+   "auc": 0.9993
+  }
+ ],
+ "confusion": [
+  {
+   "model": "BaselineCNN (developed)",
+   "tau": 0.5,
+   "acc": 0.9548,
+   "fp": 482,
+   "fpr": 0.0482,
+   "fn": 421,
+   "fnr": 0.0421
+  },
+  {
+   "model": "BaselineCNN (developed)",
+   "tau": 0.8973,
+   "acc": 0.9132,
+   "fp": 85,
+   "fpr": 0.0085,
+   "fn": 1651,
+   "fnr": 0.16510000000000002
+  },
+  {
+   "model": "ResNet-18 (transfer)",
+   "tau": 0.5,
+   "acc": 0.9809,
+   "fp": 199,
+   "fpr": 0.0199,
+   "fn": 183,
+   "fnr": 0.0183
+  },
+  {
+   "model": "ResNet-18 (transfer)",
+   "tau": 0.8973,
+   "acc": 0.9686,
+   "fp": 55,
+   "fpr": 0.0055000000000000005,
+   "fn": 574,
+   "fnr": 0.0574
+  },
+  {
+   "model": "ViT-Base/16 (transfer)",
+   "tau": 0.5,
+   "acc": 0.9883,
+   "fp": 136,
+   "fpr": 0.013600000000000001,
+   "fn": 98,
+   "fnr": 0.0098
+  },
+  {
+   "model": "ViT-Base/16 (transfer)",
+   "tau": 0.8973,
+   "acc": 0.9835,
+   "fp": 58,
+   "fpr": 0.0058,
+   "fn": 272,
+   "fnr": 0.027200000000000002
+  }
+ ],
+ "disentangle": {
+  "r_cnn": 0.989,
+  "r_vit": 0.929,
+  "closer_cnn": 6,
+  "n": 10,
+  "verdict": "architecture",
+  "rows": [
+   {
+    "cond": "jpeg q=90",
+    "cnn": 0.001,
+    "resnet": 0.002,
+    "vit": -0.0002,
+    "closer": "CNN"
+   },
+   {
+    "cond": "jpeg q=50",
+    "cnn": 0.0225,
+    "resnet": 0.0152,
+    "vit": 0.0132,
+    "closer": "ViT"
+   },
+   {
+    "cond": "jpeg q=20",
+    "cnn": 0.1081,
+    "resnet": 0.1388,
+    "vit": 0.1748,
+    "closer": "CNN"
+   },
+   {
+    "cond": "resample 1/2",
+    "cnn": 0.2781,
+    "resnet": 0.3198,
+    "vit": 0.4454,
+    "closer": "CNN"
+   },
+   {
+    "cond": "resample 1/4",
+    "cnn": 0.2953,
+    "resnet": 0.3978,
+    "vit": 0.3986,
+    "closer": "ViT"
+   },
+   {
+    "cond": "resample 1/8",
+    "cnn": 0.3472,
+    "resnet": 0.4408,
+    "vit": 0.3432,
+    "closer": "CNN"
+   },
+   {
+    "cond": "blur r=0.4",
+    "cnn": 0.0473,
+    "resnet": 0.055,
+    "vit": 0.0334,
+    "closer": "CNN"
+   },
+   {
+    "cond": "blur r=0.7",
+    "cnn": 0.301,
+    "resnet": 0.3716,
+    "vit": 0.346,
+    "closer": "ViT"
+   },
+   {
+    "cond": "blur r=1.0",
+    "cnn": 0.3084,
+    "resnet": 0.3304,
+    "vit": 0.4538,
+    "closer": "CNN"
+   },
+   {
+    "cond": "blur r=1.5",
+    "cnn": 0.2662,
+    "resnet": 0.3666,
+    "vit": 0.4504,
+    "closer": "ViT"
+   }
+  ]
+ },
+ "history": {
+  "resnet": [
+   {
+    "epoch": 1,
+    "train_loss": null
+   }
+  ]
+ },
+ "tb_final": {
+  "resnet": {
+   "train_loss": 0.0406,
+   "val_loss": 0.0472,
+   "train_acc": 0.9858,
+   "val_acc": 0.9826
+  }
+ }
+}

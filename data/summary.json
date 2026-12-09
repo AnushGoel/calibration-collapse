@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "project": "Robustness Limits of Low-Resolution Detection of AI-Generated Images",
+  "stages_present": [
+    "stage1",
+    "stage2"
+  ],
+  "tau_deploy": 0.8973003029823303,
+  "tau_target": 0.01,
+  "models": [
+    "seed2026",
+    "seed2027",
+    "seed2028",
+    "aug-geo",
+    "aug-full",
+    "ensemble"
+  ],
+  "conditions": [
+    {
+      "family": "clean",
+      "strength": "none",
+      "realism": "-"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=95",
+      "realism": "routine"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=90",
+      "realism": "routine"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=70",
+      "realism": "routine"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=50",
+      "realism": "aggressive"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=30",
+      "realism": "aggressive"
+    },
+    {
+      "family": "jpeg",
+      "strength": "q=20",
+      "realism": "stress"
+    },
+    {
+      "family": "resample",
+      "strength": "1/2",
+      "realism": "routine"
+    },
+    {
+      "family": "resample",
+      "strength": "1/4",
+      "realism": "stress"
+    },
+    {
+      "family": "resample",
+      "strength": "1/8",
+      "realism": "stress"
+    },
+    {
+      "family": "blur",
+      "strength": "r=0.4",
+      "realism": "routine"
+    },
+    {
+      "family": "blur",
+      "strength": "r=0.7",
+      "realism": "aggressive"
+    },
+    {
+      "family": "blur",
+      "strength": "r=1.0",
+      "realism": "stress"
+    },
+    {
+      "family": "blur",
+      "strength": "r=1.5",
+      "realism": "stress"
+    }
+  ],
+  "headline": {
+    "A0_clean": 0.9548,
+    "ensemble_acc": 0.96125,
+    "worst_routine_fpr_dep": 0.0208,
+    "worst_routine_condition": "resample 1/2",
+    "h2_supported": true,
+    "h3_supported": true,
+    "ece_clean": 0.012180586507916431,
+    "ece_worst": 0.2757319296211004
+  },
+  "environment": {
+    "python": "3.13.16",
+    "torch": "2.14.1+cu130",
+    "numpy": "2.4.6",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "device": "cuda"
+  },
+  "generated": "2026-11-23T22:23:25"
+}

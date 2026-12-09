@@ -1,0 +1,343 @@
+{
+  "baseline_seed2026": {
+    "key": "24c852421e",
+    "file": "24c852421e.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 30,
+      "patience": 5,
+      "batch_size": 64,
+      "seed": 2026,
+      "label": "baseline"
+    },
+    "metrics": {
+      "val_acc": 0.9523
+    }
+  },
+  "baseline_seed2027": {
+    "key": "76baabfa04",
+    "file": "76baabfa04.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 30,
+      "patience": 5,
+      "batch_size": 64,
+      "seed": 2027,
+      "label": "baseline"
+    },
+    "metrics": {
+      "val_acc": 0.9456
+    }
+  },
+  "baseline_seed2028": {
+    "key": "e88e4c368a",
+    "file": "e88e4c368a.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 30,
+      "patience": 5,
+      "batch_size": 64,
+      "seed": 2028,
+      "label": "baseline"
+    },
+    "metrics": {
+      "val_acc": 0.9515
+    }
+  },
+  "baseline_seed2029": {
+    "key": "b0e964bc22",
+    "file": "b0e964bc22.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 30,
+      "patience": 5,
+      "batch_size": 64,
+      "seed": 2029,
+      "label": "baseline"
+    },
+    "metrics": {
+      "val_acc": 0.9472
+    }
+  },
+  "baseline_seed2030": {
+    "key": "74a30d31eb",
+    "file": "74a30d31eb.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 30,
+      "patience": 5,
+      "batch_size": 64,
+      "seed": 2030,
+      "label": "baseline"
+    },
+    "metrics": {
+      "val_acc": 0.9476
+    }
+  },
+  "aug_geo_seed2026": {
+    "key": "437c869579_auggeo",
+    "file": "437c869579_auggeo.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2026,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.9572
+    }
+  },
+  "aug_full_seed2026": {
+    "key": "437c869579_augfull",
+    "file": "437c869579_augfull.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2026,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.9569
+    }
+  },
+  "aug_geo_seed2027": {
+    "key": "ae63f628fc_auggeo",
+    "file": "ae63f628fc_auggeo.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2027,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.9537
+    }
+  },
+  "aug_full_seed2027": {
+    "key": "ae63f628fc_augfull",
+    "file": "ae63f628fc_augfull.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2027,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.9552
+    }
+  },
+  "aug_geo_seed2028": {
+    "key": "8b8e0d729a_auggeo",
+    "file": "8b8e0d729a_auggeo.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2028,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.955
+    }
+  },
+  "aug_full_seed2028": {
+    "key": "8b8e0d729a_augfull",
+    "file": "8b8e0d729a_augfull.pt",
+    "config": {
+      "lr": 0.001,
+      "optimizer": "adam",
+      "weight_decay": 0.0,
+      "dropout": 0.5,
+      "filters": [
+        32,
+        64,
+        128
+      ],
+      "n_pool": null,
+      "epochs": 40,
+      "patience": 12,
+      "batch_size": 64,
+      "seed": 2028,
+      "label": "E6-aug"
+    },
+    "metrics": {
+      "val_acc": 0.9489
+    }
+  },
+  "_canonical": {
+    "deployment_model": "baseline_seed2026",
+    "ensemble_members": [
+      "baseline_seed2026",
+      "baseline_seed2027",
+      "baseline_seed2028"
+    ],
+    "tau_deploy": 0.8973003029823303,
+    "tau_target": 0.01
+  },
+  "vit_nearest": {
+    "key": "vit_5efdc4372a",
+    "file": "vit_5efdc4372a.pt",
+    "config": {
+      "interpolation": "nearest",
+      "lr": 2e-05,
+      "weight_decay": 0.01,
+      "dropout": 0.1,
+      "epochs": 2,
+      "max_steps": null,
+      "batch_size": 64,
+      "warmup_frac": 0.1,
+      "seed": 2026,
+      "backbone": "google/vit-base-patch16-224-in21k",
+      "label": "vit"
+    },
+    "metrics": {
+      "A0": 0.9814,
+      "retain_hi": 0.7271192332792574
+    }
+  },
+  "vit_bilinear": {
+    "key": "vit_420dd1a02a",
+    "file": "vit_420dd1a02a.pt",
+    "config": {
+      "interpolation": "bilinear",
+      "lr": 2e-05,
+      "weight_decay": 0.01,
+      "dropout": 0.1,
+      "epochs": 2,
+      "max_steps": null,
+      "batch_size": 64,
+      "warmup_frac": 0.1,
+      "seed": 2026,
+      "backbone": "google/vit-base-patch16-224-in21k",
+      "label": "vit"
+    },
+    "metrics": {
+      "A0": 0.9883,
+      "retain_hi": 0.5169630478348143
+    }
+  },
+  "vit_lanczos": {
+    "key": "vit_26b5ef9650",
+    "file": "vit_26b5ef9650.pt",
+    "config": {
+      "interpolation": "lanczos",
+      "lr": 2e-05,
+      "weight_decay": 0.01,
+      "dropout": 0.1,
+      "epochs": 2,
+      "max_steps": null,
+      "batch_size": 64,
+      "warmup_frac": 0.1,
+      "seed": 2026,
+      "backbone": "google/vit-base-patch16-224-in21k",
+      "label": "vit"
+    },
+    "metrics": {
+      "A0": 0.9876,
+      "retain_hi": 0.9479467505230508
+    }
+  },
+  "_canonical_stage3": {
+    "best_arm": "bilinear",
+    "h1_arm": "bilinear"
+  }
+}

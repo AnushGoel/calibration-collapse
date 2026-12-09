@@ -1,0 +1,5 @@
+streamlit>=1.49,<2        # width= API; use_container_width deprecated in 1.49
+plotly>=5.18,<8
+numpy>=1.26
+pandas>=2.1
+pillow>=10.2
