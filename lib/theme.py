@@ -145,7 +145,8 @@ def plotly_template(mode: str) -> dict:
 
 CSS = """
 <style>
-  .block-container {padding-top: 3.6rem; padding-bottom: 3rem; max-width: 1180px;}
+  .cap {font-size: 0.74rem; line-height: 1.38; text-align: center; opacity: 0.82; margin: -0.55rem 0 0.4rem;}
+.block-container {padding-top: 3.6rem; padding-bottom: 3rem; max-width: 1180px;}
   h1 {font-size: 1.9rem !important; letter-spacing: -0.02em; margin-bottom: .25rem;}
   h2 {font-size: 1.22rem !important; letter-spacing: -0.01em;
       margin-top: 2rem !important; margin-bottom: .4rem !important;}

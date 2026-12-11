@@ -261,3 +261,37 @@ def dumbbell(df, cat_col, lo_col, hi_col, mode, *, lo_name, hi_name,
     fig.update_xaxes(title_text=xtitle)
     fig.update_layout(margin={"l": 170, "r": 70})
     return fig
+
+
+def prob_bars(rows: list[dict], mode: str, *, tau: float, title: str | None = None):
+    """One horizontal bar per model: P(AI-generated) against the decision threshold.
+
+    rows: dicts with label, p, verdict and colour. Each value and verdict is written
+    in a column to the right of the plot, so the threshold line can never run
+    through a label, and the reading never depends on colour.
+    """
+    t = INK[mode]
+    rows = rows[::-1]                                  # first row drawn at the top
+    fig = go.Figure(go.Bar(
+        orientation="h",
+        y=[r["label"] for r in rows], x=[r["p"] for r in rows],
+        marker_color=[r["colour"] for r in rows], marker_line_width=0, width=0.58,
+        customdata=[r["verdict"] for r in rows],
+        hovertemplate="<b>%{y}</b><br>P(AI-generated) %{x:.4f}<br>%{customdata}"
+                      "<extra></extra>",
+        showlegend=False))
+    for r in rows:
+        fig.add_annotation(x=1.06, xref="x", y=r["label"], yref="y", xanchor="left",
+                           text=f"<b>{r['p']:.3f}</b>  {r['verdict']}", showarrow=False,
+                           font={"size": 12.5, "color": t["primary"]})
+    fig.add_vline(x=tau, line_dash="dash", line_width=1.6, line_color="#dc3c3d")
+    fig.add_annotation(x=tau, xref="x", y=1.0, yref="paper", yanchor="bottom",
+                       text=f"threshold {tau:.2f}", showarrow=False, yshift=2,
+                       font={"size": 11, "color": "#dc3c3d"})
+    fig = _apply(fig, mode, 96 + 46 * len(rows), title=title,
+                 margin={"l": 10, "r": 20, "t": 46 if title else 30, "b": 44})
+    fig.update_xaxes(range=[0, 1.5], tickvals=[0, 0.25, 0.5, 0.75, 1.0],
+                     ticktext=["0", "0.25", "0.5", "0.75", "1"],
+                     title_text="P(AI-generated)", zeroline=False)
+    fig.update_yaxes(automargin=True)
+    return fig

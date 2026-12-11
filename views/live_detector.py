@@ -1,155 +1,293 @@
-"""The images themselves — the gallery, and your own upload."""
-import io
+"""The images themselves - the gallery under 14 conditions, and your own upload."""
+from contextlib import nullcontext
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from PIL import Image
 
-from lib import data as D
-from lib.theme import CSS, INK, FAMILIES
-from lib.model import predict
 from lib import charts as C
+from lib import data as D
+from lib import detectors as M
+from lib import preprocess as P
+from lib.theme import CSS, FAMILIES, INK, colour_for
 
 st.markdown(CSS, unsafe_allow_html=True)
 MODE = st.get_option("theme.base") or "light"
 
-G, S = D.gallery(), D.summary()
-TAU = float(S["tau_deploy"])
+G = D.gallery()
+REC = D.vit_recorded()                 # gallery position -> {condition: P}, trained ViT
 ORDER = ["clean none"] + [f"{f} {s}" for f, ss in FAMILIES.items() for s in ss]
+AVAIL = [c for c in ORDER if c in G["images"]]
+RULES = {"Balanced · τ = 0.50": M.TAU_BALANCED,
+         f"Strict · τ = {M.TAU_STRICT:.3f}": M.TAU_STRICT}
+RULE_HELP = ("Balanced makes the fewest mistakes overall on CIFAKE. Strict is the "
+             "deployed threshold: it wrongly accuses at most 1% of real photos, and "
+             "pays for that by letting more AI images through.")
+AI, REAL = "AI-generated", "Real image"
+SHORT = {"BaselineCNN": "CNN", "ResNet-18": "ResNet", "ViT-Base/16": "ViT"}
 
-st.markdown('<div class="eyebrow">Live inference · pure numpy</div>',
-            unsafe_allow_html=True)
+
+def verdict(p: float, tau: float) -> str:
+    return AI if p >= tau else REAL
+
+
+@st.cache_data(show_spinner=False, max_entries=512)
+def score_gallery(key: str, pick: int) -> list[float]:
+    x = np.stack([G["images"][c][pick] for c in AVAIL]).astype(np.float32) / 255.0
+    return M.predict(key, x).tolist()
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def score_upload(data: bytes, crop: bool, tta: bool, keys: tuple) -> dict:
+    x = P.prepare(data, crop)[2]
+    return {k: float(M.predict(k, x, tta=tta)[0]) for k in keys}
+
+
+# ------------------------------------------------------------------ header
+st.markdown('<div class="eyebrow">Live inference</div>', unsafe_allow_html=True)
 st.title("What the detector actually sees")
 st.markdown(
     '<p class="lede">Every image here is 32×32 — smaller than a thumbnail. That is '
     'the resolution the whole project operates at, and seeing it directly is the '
-    'fastest way to understand both what the detector achieves and what it cannot.</p>',
+    'fastest way to understand both what the detectors achieve and what they cannot.</p>',
     unsafe_allow_html=True)
-st.caption("The 102,017-parameter CNN runs here in pure numpy — no torch, no "
-           "onnxruntime. Verified against the training run's stored probabilities "
-           "to a maximum difference of 9.5e-07.")
+
+with st.spinner("Loading the models…"):
+    LIVE = [s for s, why in M.status() if why.startswith("live")]
+VIT_LIVE = "vit_base16" in {s.key for s in LIVE}
+if len(LIVE) == 1:
+    st.caption("**BaselineCNN** runs live on every image here, including yours. The "
+               "gallery also shows **ViT-Base/16**'s own answers, recorded during its "
+               "Stage 3 run.")
+else:
+    st.caption("Running live: " + " · ".join(
+        f"**{s.name}** ({'numpy' if s.file is None else 'ONNX'})" for s in LIVE) + ".")
 
 tab1, tab2 = st.tabs(["Watch it break", "Try your own image"])
 
 # ------------------------------------------------------------------ gallery
 with tab1:
+    r1, r2 = st.columns(2)
+    g_rule = r2.radio("Decision rule", list(RULES), index=1, horizontal=True,
+                      key="g_rule", help=RULE_HELP)
+    tau = RULES[g_rule]
+    only_rec = (not VIT_LIVE) and r1.toggle(
+        f"Compare with the ViT ({len(REC)} images)", value=True, key="g_vit",
+        help="Stage 3 scored 5,000 test images under every condition; 68 of the 256 "
+             "gallery images are among them. For those, the trained ViT's own "
+             "recorded answers appear beside the live CNN.")
+
     c1, c2 = st.columns([1, 3])
     with c1:
-        only = st.radio("Show", ["Authentic only", "Synthetic only", "All"], index=0)
+        only = st.radio("Show", ["Real photos only", "AI images only", "All"], index=0)
         mask = (np.ones(len(G["labels"]), bool) if only == "All"
-                else (G["labels"] == (0 if only.startswith("Auth") else 1)))
+                else (G["labels"] == (0 if only.startswith("Real") else 1)))
+        if only_rec:
+            mask &= np.isin(np.arange(len(mask)), list(REC))
         choices = np.where(mask)[0]
-        pick = st.select_slider("Image", options=list(choices), value=int(choices[0]),
-                                format_func=lambda i: f"#{i}")
-        truth = "SYNTHETIC" if G["labels"][pick] == 1 else "AUTHENTIC"
-        st.metric("Ground truth", truth)
+        pick = int(st.select_slider("Image", options=list(choices), value=int(choices[0]),
+                                    format_func=lambda i: f"#{i}"))
+        truth_ai = bool(G["labels"][pick] == 1)
+        st.metric("Ground truth", "AI-generated" if truth_ai else "Real photo")
         st.caption(f"Test-set index {int(G['index'][pick])}")
 
-    avail = [c for c in ORDER if c in G["images"]]
-    probs = {}
-    for c in avail:
-        arr = G["images"][c][pick]
-        probs[c] = float(predict(arr[None].astype(np.float32) / 255.0)[0])
+    series = []                                 # (spec, how, {condition: P})
+    slow = [s for s in LIVE if s.file is not None]
+    with st.spinner("Scoring all 14 versions…") if slow else nullcontext():
+        for s in LIVE:
+            series.append((s, "live", dict(zip(AVAIL, score_gallery(s.key, pick)))))
+    if not VIT_LIVE and pick in REC:
+        series.append((M.SPEC["vit_base16"], "recorded", REC[pick]))
+    n_ai = {s.name: sum(pr[c] >= tau for c in AVAIL) for s, _, pr in series}
 
-    # The note describes this image, not images in general. A fixed sentence here
-    # would overclaim: plenty of images survive every condition.
-    worst_cond = max(avail, key=lambda c: probs[c])
-    n_flag = sum(probs[c] >= TAU for c in avail)
-    clean_p = probs.get("clean none", probs[avail[0]])
     with c1:
-        if truth == "AUTHENTIC":
-            if n_flag:
-                note = (f"Clean, the detector is right: P={clean_p:.3f}. Processing "
-                        f"pushes it over the deployed threshold at "
-                        f"<b>{n_flag} of {len(avail)} conditions</b> — it ends up "
-                        f"accusing a genuine photograph.")
+        lines = []
+        for s, _, pr in series:
+            k = n_ai[s.name]
+            if not truth_ai and k:
+                lines.append(f"<b>{s.name}</b> calls this real photo AI-generated at "
+                             f"<b>{k} of {len(AVAIL)}</b> conditions.")
+            elif not truth_ai:
+                worst = max(AVAIL, key=lambda c: pr[c])
+                lines.append(f"<b>{s.name}</b> never calls it AI-generated: P peaks at "
+                             f"{pr[worst]:.3f} ({worst}).")
+            elif k == len(AVAIL):
+                lines.append(f"<b>{s.name}</b> recognises it as AI at every condition.")
             else:
-                note = (f"This one survives: P peaks at <b>{probs[worst_cond]:.3f}</b> "
-                        f"({worst_cond}), still under the {TAU:.3f} threshold. "
-                        f"Step through the other images — many do not.")
-        else:
-            if n_flag == len(avail):
-                note = (f"Caught at every condition. P never falls below "
-                        f"<b>{min(probs.values()):.3f}</b>.")
-            else:
-                note = (f"Caught at <b>{n_flag} of {len(avail)}</b> conditions. "
-                        f"Where it is missed, the synthetic image is simply let "
-                        f"through.")
-        st.markdown(f'<p class="note">{note}</p>', unsafe_allow_html=True)
+                lines.append(f"<b>{s.name}</b> recognises it as AI at <b>{k} of "
+                             f"{len(AVAIL)}</b> conditions; everywhere else it passes "
+                             f"as real.")
+        st.markdown('<p class="note">' + "<br>".join(lines) + "</p>", unsafe_allow_html=True)
 
     with c2:
-        imgs = [Image.fromarray(np.transpose(G["images"][c][pick], (1, 2, 0)))
-                .resize((104, 104), Image.NEAREST) for c in avail]
-        caps = [f"{c}\nP={probs[c]:.3f} {'FLAG' if probs[c] >= TAU else 'pass'}"
-                for c in avail]
-        st.image(imgs, caption=caps, width=104)
+        # Laid out by hand: st.image captions ignore line breaks, which ran the
+        # condition name into the first model's line.
+        for row in (AVAIL[:7], AVAIL[7:]):
+            for col, c in zip(st.columns(7, gap="small"), row):
+                with col:
+                    st.image(Image.fromarray(np.transpose(G["images"][c][pick], (1, 2, 0)))
+                             .resize((104, 104), Image.NEAREST), width="stretch")
+                    lines = "".join(
+                        f"<br>{SHORT[s.name]} {pr[c]:.2f} · "
+                        + ('<b style="color:#dc3c3d">AI</b>' if pr[c] >= tau else "Real")
+                        for s, _, pr in series)
+                    st.markdown(f'<div class="cap"><b>{c}</b>{lines}</div>',
+                                unsafe_allow_html=True)
 
-    df = pd.DataFrame({"condition": avail, "p": [probs[c] for c in avail]})
-    df["flagged"] = df.p >= TAU
     t = INK[MODE]
     fig = go.Figure()
-    fig.add_trace(go.Bar(
-        x=df.condition, y=df.p,
-        marker_color=["#dc3c3d" if f else "#257de0" for f in df.flagged],
-        marker_line_width=0,
-        text=[f"{v:.3f}" for v in df.p], textposition="outside",
-        textfont={"size": 10, "color": t["secondary"]},
-        hovertemplate="<b>%{x}</b><br>P(synthetic) %{y:.4f}<extra></extra>",
-        showlegend=False))
-    fig.add_hline(y=TAU, line_dash="dash", line_width=1.6, line_color="#dc3c3d",
-                  annotation_text=f"deployed threshold {TAU:.4f}",
-                  annotation_position="top left",
+    for s, how, pr in series:
+        fig.add_trace(go.Bar(
+            x=AVAIL, y=[pr[c] for c in AVAIL], name=f"{s.name} ({how})",
+            marker_color=colour_for(s.name, MODE), marker_line_width=0,
+            customdata=[verdict(pr[c], tau) for c in AVAIL],
+            hovertemplate=f"<b>{s.name}</b> · %{{x}}<br>P(AI-generated) %{{y:.4f}}"
+                          f"<br>%{{customdata}}<extra></extra>"))
+    fig.add_hline(y=tau, line_dash="dash", line_width=1.6, line_color="#dc3c3d",
+                  annotation_text=f"threshold {tau:.3f}", annotation_position="top left",
                   annotation_font={"size": 11, "color": "#dc3c3d"})
-    fig = C._apply(fig, MODE, 360,
-                   title=f"This image is {truth} — what the detector says at each condition")
-    fig.update_yaxes(title_text="P(synthetic)", range=[0, 1.08])
+    st.markdown(f"**This {'AI image' if truth_ai else 'real photo'}, version by version** "
+                f"— bars above the dashed line are called AI-generated")
+    fig = C._apply(fig, MODE, 380, barmode="group", bargap=0.25, bargroupgap=0.06,
+                   margin={"l": 10, "r": 10, "t": 36, "b": 10},
+                   legend={"orientation": "h", "yanchor": "bottom", "y": 1.02,
+                           "xanchor": "right", "x": 1.0})
+    fig.update_yaxes(title_text="P(AI-generated)", range=[0, 1.08])
     fig.update_xaxes(tickangle=-35)
     C.render(fig, MODE, key="gal")
 
-    flipped = df[(df.flagged) & (G["labels"][pick] == 0)]
-    if len(flipped):
-        st.error(f"**This genuine photograph is accused at "
-                 f"{len(flipped)} of {len(df)} conditions**, starting at "
-                 f"`{flipped.condition.iloc[0]}`. Nothing about the model changed — "
-                 f"only the picture.")
-    C.table_view(df.rename(columns={"p": "P(synthetic)",
-                                    "flagged": "flagged at deployed threshold"}),
-                 "View the numbers", {"P(synthetic)": "{:.4f}"}, key="galt")
+    if not truth_ai and any(n_ai.values()):
+        who = ", ".join(f"by {s.name} at {n_ai[s.name]} of {len(AVAIL)}"
+                        for s, _, _ in series if n_ai[s.name])
+        st.error(f"**This real photograph is called AI-generated** — {who} conditions. "
+                 f"Nothing about the models changed, only the picture.")
+    if not VIT_LIVE and pick not in REC:
+        st.caption(":material/info: The ViT's Stage 3 run did not record this image's "
+                   "processed versions. Switch on *Compare with the ViT* to see the two "
+                   "side by side.")
+    if "resnet18" not in {s.key for s in LIVE}:
+        st.caption(":material/info: ResNet-18 cannot appear here: Stage 4 stored its "
+                   "accuracy, not its answer for each image.")
+
+    tbl = pd.DataFrame({"condition": AVAIL})
+    for s, how, pr in series:
+        tbl[f"{s.name} P(AI)"] = [pr[c] for c in AVAIL]
+        tbl[f"{s.name} verdict"] = [verdict(pr[c], tau) for c in AVAIL]
+    C.table_view(tbl, "View the numbers",
+                 {f"{s.name} P(AI)": "{:.4f}" for s, _, _ in series}, key="galt")
 
 # ------------------------------------------------------------------ upload
 with tab2:
     st.markdown(
-        "The detector was trained on 32×32 images, so anything uploaded is reduced "
-        "to that size first. **The reduced version is shown beside the prediction**, "
-        "because what the model sees is the honest thing to judge it on.")
+        "Upload any image. It is cropped to a centred square and reduced to 32×32 — "
+        "the size every model here was trained on — and **the reduced version is "
+        "shown beside the verdict**, because that is what the model actually judges.")
     up = st.file_uploader("An image", type=["png", "jpg", "jpeg", "bmp", "webp"])
-    if up is not None:
-        img = Image.open(io.BytesIO(up.read())).convert("RGB")
-        small = img.resize((32, 32), Image.BILINEAR)
-        arr = np.asarray(small, dtype=np.float32).transpose(2, 0, 1)[None] / 255.0
-        p = float(predict(arr)[0])
+    o1, o2, o3 = st.columns([1.5, 1, 1])
+    u_rule = o1.radio("Decision rule", list(RULES), index=0, horizontal=True,
+                      key="u_rule", help=RULE_HELP)
+    tta = o2.toggle("Average with a mirrored copy", value=True,
+                    help="Test-time augmentation: the image is also scored flipped "
+                         "left-to-right, and the two answers are averaged.")
+    crop = o3.toggle("Crop to a centred square", value=True,
+                     help="CIFAKE images are square. Off squashes the whole image "
+                          "into a square instead, distorting its shapes.")
+    tau = RULES[u_rule]
 
-        a, b, c = st.columns([2, 1, 2])
+    if up is None:
+        st.info("Upload an image to run the detector on it.")
+    else:
+        data = up.getvalue()
+        try:
+            img, small, _ = P.prepare(data, crop)
+        except P.UploadError as exc:
+            st.error(f"That file could not be read: {exc}.")
+            st.stop()
+        keys = tuple(s.key for s in LIVE)
+        with st.spinner("Scoring…"):
+            probs = score_upload(data, crop, tta, keys)
+        ens = float(np.mean([probs[k] for k in keys]))
+        n_up = sum(probs[k] >= tau for k in keys)
+        is_ai = ens >= tau
+
+        a, b, c = st.columns([1.3, 0.8, 1.5])
         with a:
-            st.image(img, caption=f"your image — {img.size[0]}×{img.size[1]}",
+            st.image(img, caption=f"your image · {img.size[0]}×{img.size[1]}",
                      width="stretch")
         with b:
-            st.image(small.resize((160, 160), Image.NEAREST),
-                     caption="what the model sees — 32×32")
+            st.image(small.resize((192, 192), Image.NEAREST),
+                     caption="what the model sees · 32×32")
         with c:
-            st.metric("P(synthetic)", f"{p:.4f}")
-            st.metric(f"Decision at τ = {TAU:.4f}",
-                      "FLAGGED as synthetic" if p >= TAU else "not flagged")
-            st.progress(min(max(p, 0.0), 1.0))
+            with st.container(border=True):
+                who = (f"average of {len(LIVE)} models" if len(LIVE) > 1 else LIVE[0].name)
+                st.markdown(f'<div class="eyebrow">Verdict · {who}</div>',
+                            unsafe_allow_html=True)
+                st.markdown("### :red[:material/smart_toy: AI-generated]" if is_ai
+                            else "### :green[:material/photo_camera: Real image]")
+                st.markdown(f"P(AI-generated) **{ens:.3f}** against a threshold of "
+                            f"**{tau:.2f}**.")
+                if len(LIVE) > 1 and 0 < n_up < len(LIVE):
+                    st.markdown(f":orange[:material/warning: The models disagree — "
+                                f"{n_up} of {len(LIVE)} say AI-generated. Treat this as "
+                                f"uncertain.]")
+                elif len(LIVE) > 1:
+                    st.markdown(f":material/check_circle: All {len(LIVE)} models agree.")
+                if abs(ens - tau) < 0.10:
+                    st.markdown(":orange[:material/warning: Close to the threshold — low "
+                                "confidence either way.]")
 
-        st.warning(
-            "**Read this sceptically.** The detector was trained only on CIFAR-10 "
-            "photographs and Stable Diffusion 1.4 images at 32×32. An arbitrary "
-            "photograph reduced to 32×32 is far outside that distribution, and the "
-            "number above says more about the limits of the setup than about your "
-            "image. That mismatch is itself one of the project's findings: a "
-            "detector's reported confidence is only meaningful on the distribution "
-            "it was calibrated for.")
-    else:
-        st.info("Upload an image to run the detector on it.")
+        rows = [{"label": s.name, "p": probs[s.key], "verdict": verdict(probs[s.key], tau),
+                 "colour": colour_for(s.name, MODE)} for s in LIVE]
+        if len(LIVE) > 1:
+            rows.append({"label": "Average", "p": ens, "verdict": verdict(ens, tau),
+                         "colour": INK[MODE]["primary"]})
+        C.render(C.prob_bars(rows, MODE, tau=tau,
+                             title="What each model says" if len(LIVE) > 1
+                             else "How far from the threshold"),
+                 MODE, key="upbars")
+
+        tbl = pd.DataFrame([{"model": s.name, "parameters": f"{s.params:,}",
+                             "CIFAKE test accuracy": s.clean_acc,
+                             "P(AI-generated)": probs[s.key],
+                             "verdict": verdict(probs[s.key], tau)} for s in LIVE])
+        C.table_view(tbl, "View the numbers",
+                     {"P(AI-generated)": "{:.4f}", "CIFAKE test accuracy": "{:.4f}"},
+                     key="upt")
+        if len(LIVE) == 1:
+            st.caption(":material/info: Only BaselineCNN can judge a new image here. That "
+                       "takes a model's trained weights, and the ResNet-18 and ViT weights "
+                       "stayed on Google Drive with the Colab runs — the app carries their "
+                       "recorded results instead, in the gallery tab and on *Model "
+                       "comparison*.")
+
+        with st.expander("Why can an AI image come back as “Real image”?"):
+            sim = M.upload_simulation()
+            r = sim["runs"]
+            st.markdown(
+                f"**Shrinking to 32×32 erases most of the evidence.** The detector reads "
+                f"fine pixel texture. Take the gallery's own {sim['n_ai']} AI images, "
+                f"enlarge them to 512 px the way a full-size upload would be, and shrink "
+                f"them back: BaselineCNN still calls "
+                f"**{r['LANCZOS + mirrored copy']['ai_caught']:.0%}** of them AI with this "
+                f"page's settings at τ = 0.50, against "
+                f"**{r['original 32×32, no resizing']['ai_caught']:.0%}** for the "
+                f"originals. This page's earlier bilinear shrinking caught only "
+                f"{r['old app: BILINEAR']['ai_caught']:.0%}. Real photographs never "
+                f"drifted towards AI: {r['LANCZOS + mirrored copy']['real_accused']:.0%} "
+                f"of {sim['n_real']}.\n\n"
+                f"**None of the three models has seen a modern generator.** Every AI "
+                f"image they trained on came from Stable Diffusion 1.4, at 32×32. "
+                f"Midjourney, DALL·E, Gemini or Flux images are outside anything they "
+                f"learned, and this project's central finding is that a detector's "
+                f"numbers hold only on the distribution it was tested on.\n\n"
+                f"So *Real image* here means **no Stable-Diffusion-1.4 texture "
+                f"survives at 32×32** — not *this is a photograph*.")
+            sim_df = pd.DataFrame([{"how the image reached 32×32": k,
+                                    "AI images called AI": v["ai_caught"],
+                                    "real photos called AI": v["real_accused"]}
+                                   for k, v in r.items()])
+            st.dataframe(sim_df.style.format({"AI images called AI": "{:.1%}",
+                                              "real photos called AI": "{:.1%}"}),
+                         hide_index=True, width="stretch")

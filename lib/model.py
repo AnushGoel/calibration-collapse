@@ -1,8 +1,8 @@
 """BaselineCNN inference in pure numpy.
 
 102,017 trainable parameters over a 32x32 input. A single image is a couple of
-milliseconds, so the live detector needs neither torch nor onnxruntime - which is
-what keeps the whole app inside Streamlit Community Cloud's memory budget.
+milliseconds, so this model needs neither torch nor onnxruntime; the two transfer
+models (lib/detectors.py) are the only things on the page that do.
 
 Verified against the probabilities the training run stored: max |difference|
 9.5e-07 over the 256-image gallery, with 100% prediction agreement.

@@ -129,12 +129,17 @@ st.markdown("## How this app computes its numbers")
 st.markdown("""
 Every probability the project measured is stored — each model at each condition over
 the full test partition — so a threshold change is a comparison on a 20,000-element
-array. **No model is loaded to draw any chart here.** That is why the app runs inside
-a 1 GB memory budget with no deep-learning runtime.
+array. **No model is loaded to draw any chart here**, so the analysis pages need no
+deep-learning runtime at all.
 
-The one exception is the live detector, which runs the 102,017-parameter CNN in
-**pure numpy**, verified against the training run's stored probabilities to a maximum
-difference of 9.5×10⁻⁷ with 100% prediction agreement.
+The exception is the live detector. There the 102,017-parameter CNN runs on the
+images in **pure numpy**, verified against the training run's stored probabilities
+to a maximum difference of 9.5×10⁻⁷ with 100% prediction agreement. Beside it the
+gallery shows the **ViT's own recorded answers** from Stage 3: the 5,000 images that
+run swept were stored without their indices, and regenerating its seeded
+permutation recovers them exactly — every label matches. ResNet-18 and the ViT can
+also run live on uploads from ONNX files exported by `tools/export_models.py`; that
+step is optional, and the app checks each file's SHA-256 before running it.
 
 **One gap, stated rather than hidden.** ResNet-18 archived summary metrics but not
 per-image probability vectors, so it appears on the model-comparison and degradation

@@ -37,8 +37,9 @@ degrades more gracefully. The app lets you find that crossover yourself.
 
 ## What is in the app
 
-Six pages, all driven by stored per-image probabilities — no model is loaded at
-runtime except the 102K CNN, which runs in pure numpy.
+Six pages, all driven by stored per-image probabilities. On the live detector
+page the 102K CNN also runs on the images themselves, in pure numpy — the
+gallery's and yours — with the trained ViT's own recorded answers beside it.
 
 | Page | What it answers |
 |---|---|
@@ -46,13 +47,13 @@ runtime except the 102K CNN, which runs in pure numpy.
 | **Model comparison** | Three architectures, Wilson intervals, confusion at two thresholds, ROC and PR. |
 | **Degradation** | Δ-accuracy against severity per family; the architecture crossover; architecture vs. pretraining. |
 | **Calibration** | Reliability diagrams per condition and the confidence−accuracy gap across severity. |
-| **Live detector** | 256 held-out images at 14 conditions, scored live; or upload your own and see the 32×32 the model actually sees. |
+| **Live detector** | 256 held-out images at 14 conditions: the CNN live beside the trained ViT's recorded answers. Or upload your own image for a verdict — *AI-generated* or *Real image* — beside the 32×32 the model actually judged. |
 | **Methods & results** | The six hypotheses as registered before the runs, the full sweep, contrasts, and how every number on screen is computed. |
 
 ![The live detector](docs/screenshot-live-detector.png)
 
-*The live detector: one held-out image at all 14 conditions, scored by the
-102,017-parameter CNN running in numpy in the browser session.*
+*The live detector: one held-out image at all 14 conditions, scored live by the
+102,017-parameter CNN in numpy, beside the trained ViT's recorded answers.*
 
 ![Degradation](docs/screenshot-degradation.png)
 
@@ -67,9 +68,10 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Python 3.11+. No GPU, no PyTorch, no Google Drive, no network access at
-runtime. Measured peak RSS with every page's data resident is **220 MB**;
-the whole repository is 27 MB. Everything the app needs is in `data/`.
+Python 3.11+. No GPU, no PyTorch, no Google Drive, nothing to download: the
+analysis pages read `data/` and the CNN ships in `models/`. Measured peak RSS
+with every page's data resident is **190 MB**, well inside the 690 MB Streamlit
+Community Cloud guarantees an app.
 
 ### Deploy to Streamlit Community Cloud
 
@@ -82,6 +84,45 @@ two sections — *Findings* and *Record* — instead of filenames. Each view is
 still a complete standalone script, which is what lets the test suite render
 them one at a time.
 
+### Optional: ResNet-18 and the ViT on uploads
+
+The app is complete without this. Judging a *new* image needs a model's trained
+weights, and the ResNet-18 and ViT weights stayed on Drive with the Colab runs —
+so uploads are judged by the CNN, and the ViT appears through its recorded
+answers. To run all three on uploads, export ResNet-18 (43 MB) and ViT-Base/16
+(84 MB as int8, 327 MB as fp32) once from the checkpoints. With an int8 ViT the
+app then needs about 440 MB; with fp32, about 960 MB, which Community Cloud runs
+only while it has headroom above its 690 MB guarantee.
+
+1. **Export, in Colab**, with Drive holding `aai6640/weights/` and `aai6640/cache/`:
+
+   ```python
+   !pip -q install onnx onnxruntime onnxscript
+   !wget -q https://raw.githubusercontent.com/<user>/calibration-collapse/main/tools/export_models.py
+   !python export_models.py
+   ```
+
+   It writes `resnet18.onnx`, `vit_base16.onnx` and `onnx_manifest.json` to
+   `MyDrive/aai6640/export/`, and writes nothing unless each checkpoint loads
+   strictly, PyTorch reproduces the recorded test accuracy (0.9809 / 0.9883),
+   and the ONNX graph reproduces PyTorch. The ViT is stored as int8 only if at
+   most 0.5% of the whole test set lies close enough to either threshold for
+   int8's logit error (99th percentile) to change its decision; otherwise it
+   stays fp32. About 15 minutes on a GPU runtime, most of it ONNX checks on CPU.
+2. **Commit the manifest** — copy `onnx_manifest.json` into `models/` and push.
+3. **Attach the weights to a release** — Releases → *Draft a new release* →
+   tag `models-v1` → drag in the two `.onnx` files → *Publish*.
+
+On first visit the app downloads each file once, checks it against the SHA-256
+in the manifest and caches it; a file that does not match is refused, never run.
+Until then the page runs on the CNN and says which models are missing. To host
+the files elsewhere, set `model_url` in `.streamlit/secrets.toml` or the
+`CC_MODEL_URL` environment variable.
+
+Every model takes the same input — `(N, 3, 32, 32)` float32 in [0, 1], a CIFAKE
+image / 255 — because each backbone's own upsample and normalisation are baked
+into its graph. The app cannot pair ImageNet statistics with the ViT by mistake.
+
 ## Repository layout
 
 ```
@@ -91,26 +132,32 @@ views/
   model_comparison.py       three architectures side by side
   degradation.py            Δ(s) per family, the crossover, architecture vs. pretraining
   calibration.py            reliability diagrams and the confidence−accuracy gap
-  live_detector.py          numpy inference on gallery images and uploads
+  live_detector.py          the CNN live + the ViT's recorded answers; uploads
   methods.py                the hypothesis ledger and the full record
 lib/
   theme.py                  design tokens, the validated palette, composite encoding
   charts.py                 Plotly builders that enforce the chart rules
   metrics.py                every metric, recomputed from probabilities
   model.py                  BaselineCNN forward pass in numpy (im2col)
+  detectors.py              the three models behind one contract; download + SHA-256 check
+  preprocess.py             upload -> 32x32: EXIF, transparency, centre crop, LANCZOS
   data.py                   cached loaders; documents exactly what is on disk
 data/
   stage2_predictions.npz    per-image probabilities, 6 CNN variants × 14 conditions
   stage3_predictions.npz    per-image probabilities, ViT, 3 interpolation modes
   stage4_results.json       the final submitted run: 3 models, sweep, disentangle
+  stage3_subset_index.npy   which 5,000 test images Stage 3 swept (recovered, see below)
   gallery.npz               256 held-out test images at all 14 conditions
   manifest.json             the full experiment record from training
   sweep.csv, contrasts.csv  the hypothesis ledger
 models/baseline_cnn.npz     102,017 weights, extracted from the .pt checkpoint
+models/onnx_manifest.json   hashes and checks for the exported transfer models
+tools/export_models.py      checkpoints on Drive -> verified ONNX files (run in Colab)
 assets/                     the figures the training notebooks produced
 docs/                       the screenshots in this README
 notebooks/Stage4_Final.ipynb   the executed submission notebook (all outputs)
 tests/test_app.py           renders every view, checks the reported numbers
+tests/test_detectors.py     preprocessing, the model registry, deployed-weight parity
 ```
 
 ## How the numbers are computed
@@ -125,22 +172,33 @@ derived figure with it:
   boundary the way the normal approximation does when FPR is near zero.
 - **ROC / PR / AUC** — swept directly over the sorted probabilities.
 - **ECE** — 15 equal-width bins, Guo et al. (2017).
-- **Live predictions** — the trained CNN's convolutions as im2col matrix
-  multiplies in numpy.
+- **Live predictions** — the CNN's convolutions as im2col matrix multiplies in
+  numpy; ResNet-18 and ViT-Base/16 through ONNX Runtime, preprocessing included.
+- **The ViT in the gallery** — its own answers from the Stage 3 run, not a
+  re-run. Stage 3 stored the answers for 5,000 swept images without their
+  indices; regenerating its seeded permutation (`torch.randperm(20000)`, seed
+  2026) recovers them exactly — all 5,000 labels match, and every clean
+  probability equals the full-test-set run. 68 of the 256 gallery images are
+  among them, so for those the CNN and the ViT can be compared version by version.
+- **Uploads** — EXIF-rotated, flattened on white, centre-cropped and reduced to
+  32×32 with LANCZOS, averaged with a mirrored copy. The reduction matters more
+  than anything else here: the gallery's own AI images, arriving at 512 px, stay
+  detectable 75% of the time through LANCZOS and 46% through bilinear, against
+  96% at their native 32×32. The page measures this live and the tests pin it.
 
 No scikit-learn, no SciPy. The implementations are in `lib/metrics.py`, about
 100 lines, and every one is checked in the test suite against the figure the
 report states.
 
-**ResNet-18 has no probability vectors on disk** — only its recorded metrics.
-Its bars appear in the comparison page; it is absent from the interactive
-threshold controls, and `lib/data.py` says so in the code rather than failing
-quietly.
+**ResNet-18 has no stored probability vectors** — only its recorded metrics.
+Its bars appear in the comparison page and it is absent from the interactive
+threshold controls there; `lib/data.py` says so rather than failing quietly. On
+the live detector it runs on the images themselves once deployed.
 
 ## Verification
 
 ```bash
-pytest -q          # 22 tests (each page test renders a full page)
+pytest -q          # 50 tests; 6 checks for the optional ONNX models skip until exported
 ```
 
 The suite is not a formality. It asserts:
@@ -155,7 +213,16 @@ The suite is not a formality. It asserts:
 - **the numpy CNN reproduces the trained PyTorch model** — max |Δp| < 1e-5
   against the stored probabilities, 100% prediction agreement;
 - colour follows the entity, not its rank: filtering the chart does not repaint
-  the surviving series.
+  the surviving series;
+- an upload already at 32×32 reaches the model bit-for-bit unchanged; transparent,
+  rotated and non-square images are flattened, turned and cropped correctly;
+- the recovered Stage 3 subset matches all 5,000 labels and every clean
+  probability, and every recorded ViT value on screen is read from it;
+- a model file that does not match its manifest is refused, and a tampered
+  download is discarded rather than cached;
+- **once exported, the deployed ViT reproduces the Stage 3 run's own
+  probabilities**, both transfer models reproduce Stage 4's test accuracy, and
+  each deployed file reproduces PyTorch on the gallery.
 
 CI runs the same suite on every push.
 

@@ -110,6 +110,34 @@ def gallery() -> dict:
             "images": {k.replace("__", " "): z[k] for k in conds}}
 
 
+@st.cache_data(show_spinner=False)
+def vit_recorded() -> dict:
+    """The trained ViT's own answers on gallery images, from the Stage 3 sweep.
+
+    Stage 3 scored 5,000 test images under all 14 conditions - the first 5,000 of
+    torch.randperm(20000) seeded with 2026 - but stored the answers without their
+    test-set indices. Regenerating that permutation recovers them exactly: every
+    one of the 5,000 labels matches, and every clean probability matches the
+    full-test-set run to 0.0 (tests/test_detectors.py checks both, without torch).
+    The indices are saved in data/stage3_subset_index.npy.
+
+    68 of the 256 gallery images fall inside that subset. Returns
+    {gallery position: {condition: P(AI-generated)}} for the bilinear arm, the one
+    the vit_420dd1a02a.pt checkpoint was trained as.
+    """
+    z = np.load(DATA / "stage3_predictions.npz", allow_pickle=True)
+    keys = [str(k) for k in z["keys"]]
+    row = {int(t): r for r, t in enumerate(np.load(DATA / "stage3_subset_index.npy"))}
+    arm = [k for k in keys if k.startswith("vit-bilinear|")]
+    out = {}
+    for pos, test_idx in enumerate(gallery()["index"]):
+        r = row.get(int(test_idx))
+        if r is not None:
+            out[pos] = {k.split("|", 1)[1].replace("|", " "): float(z["probs"][keys.index(k)][r])
+                        for k in arm}
+    return out
+
+
 def labels_for(model: str, data) -> np.ndarray:
     """Stage 3 arms were swept on a 5,000-image subset; Stage 2 on all 20,000."""
     return data["labels"]["s3" if model.startswith("vit") else "s2"]

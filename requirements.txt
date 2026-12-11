@@ -3,3 +3,4 @@ plotly>=5.18,<8
 numpy>=1.26
 pandas>=2.1
 pillow>=10.2
+onnxruntime>=1.17         # ResNet-18 and ViT-Base/16 on the live detector
